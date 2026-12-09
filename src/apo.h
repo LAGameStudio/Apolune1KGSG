@@ -17,6 +17,7 @@
 #include <string.h>
 
 #define APO_W 480
+#define LED_FLASH_S 1.0f   /* hit light wave: 0.25 s sweep, then slow blinks */
 #define APO_H 270
 #define APO_SCALE 2
 #define APO_OX ((GSG_SCREEN_W - APO_W * APO_SCALE) / 2)
@@ -224,6 +225,9 @@ typedef struct {
     float x, y, vx, vy, angle;
     float hull, hull_max, energy, energy_max, overshield, shield_broken;
     float cd[2], charge, hit_flash, invuln, time_alive, paddle_debt;
+    float led_flash;         /* seconds left of the hit light flash */
+    uint32_t led_seed;       /* per-hit seed for staggered light blinking */
+    float led_dx, led_dy;    /* screen direction the hit came from; 0,0: no side */
     float tap_t[4];
     float beam_x0, beam_y0, beam_x1, beam_y1, beam_w;
     float cone_len, cone_half;
@@ -238,6 +242,7 @@ typedef struct {
     int32_t kp_mode, kp_slot, kp_code, kp_digits, kp_tick, kp_star_t, kp_pound_t, kp_fire_key;
     int32_t kp_note, kp_note_t, kp_note_w, kp_note_slot, kp_note_code;
     int32_t paddle_last;     /* paddle reading behind the last aim */
+    int32_t spin_acc;        /* spinner travel, 0..SPIN_LAP-1: one lap is one knob turn */
     int32_t sp[SP_COUNT], sp_sel;   /* special charges, and the one Start fires */
     float sp_note_t;         /* seconds left on the special's name flash */
     float nuke_guard;        /* ship untouchable while its own fatman expands */
@@ -278,6 +283,8 @@ typedef struct {
     int32_t paddle_aim;       /* 1: paddle sets heading outright */
     int32_t strafe;           /* trackball strafe speed 0..5, 0 = off */
     int32_t shake;            /* screen shake on/off */
+    int32_t trackball;        /* 0: trackball motion and its click are ignored */
+    int32_t hit_flash;        /* 1: every light blinks for 1 s when you are hit */
 } apo_settings;
 
 typedef struct apo_state {

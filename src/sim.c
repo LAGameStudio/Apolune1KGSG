@@ -31,8 +31,14 @@
 #define JUMP_STRAFE_ECHELON 20
 #define JUMP_TAP_WINDOW 0.28f
 #define WARP_FRAMES 90
-#define STRAFE_MAX 6.f        /* pixels per tick */
+#define STRAFE_MAX 1.5f       /* pixels per tick; positions are float, so slow rolls still creep */
 #define PADDLE_DEADBAND 96    /* of 65536 */
+/* One physical spinner turn is 81 steps in firmware key mode 12 (AGSGE
+ * GSG_SPINNER_ABS_POSITIONS, measured on hardware); gsgrun reports each step
+ * as GSG_SPINNER_DETENT. Aim turns once per knob turn. Mode 25's REL_X count
+ * per turn is unmeasured, so it uses the same scale. */
+#define SPIN_STEPS 81
+#define SPIN_LAP (SPIN_STEPS * 512)
 
 static void clear_hazards(apo_state *s, float next);
 static void maybe_special_drops(apo_state *s, apo_enemy *e);
@@ -371,13 +377,25 @@ static void read_verbs(apo_state *s, const gsg_input *in, verbs *v)
     v->brake = (h & GSG_BTN_DOWN) ? 1.f : 0.f;
     /* Trackball strafes: the ship slides the way the ball rolls, in screen
      * space, whatever its heading. */
-    float k = 0.25f * (float)s->cfg.strafe;
+    float k = 0.0625f * (float)s->cfg.strafe;
     v->strafe_x = clampf(in->trackball_dx * k, -STRAFE_MAX, STRAFE_MAX);
     v->strafe_y = clampf(in->trackball_dy * k, -STRAFE_MAX, STRAFE_MAX);
-    /* Paddle is an absolute aim: centre points up, either end points down,
-     * and the ship snaps to it whenever the knob moves past a small deadband,
-     * so a jittery pot holds still. Between moves the D-pad turns as usual. */
-    if (s->cfg.paddle_aim) {
+    /* Spinner (GameStation Go): its travel is summed exactly in integer
+     * units and wrapped per knob turn, so the heading follows the knob with
+     * no drift: one turn of the knob is one turn of the ship. */
+    if (s->cfg.paddle_aim && (in->paddle_flags & GSG_PADDLE_SPINNER)) {
+        if (in->paddle_delta) {
+            s->p.spin_acc = (int32_t)(((int64_t)s->p.spin_acc + in->paddle_delta) % SPIN_LAP);
+            if (s->p.spin_acc < 0) s->p.spin_acc += SPIN_LAP;
+            v->aim_set = 1;
+            v->aim = wrapf(-PI_F * 0.5f + (float)s->p.spin_acc * (2.f * PI_F / (float)SPIN_LAP));
+        }
+    }
+    /* Absolute paddle (a pot with stops): centre points up, either end points
+     * down, and the ship snaps to it whenever the knob moves past a small
+     * deadband, so a jittery pot holds still. Between moves the D-pad turns
+     * as usual. */
+    else if (s->cfg.paddle_aim) {
         int d = in->paddle - s->p.paddle_last;
         if (d > PADDLE_DEADBAND || d < -PADDLE_DEADBAND) {
             s->p.paddle_last = in->paddle;
@@ -1237,6 +1255,14 @@ static void damage_player(apo_state *s, float amount, float fx, float fy)
     apo_player *p = &s->p;
     if (!p->alive || p->invuln > 0 || s->warp_t > 0 || p->nuke_guard > 0) return;
     p->hit_flash = 0.35f;
+    p->led_flash = LED_FLASH_S;   /* any hit, soaked or not: lights sweep and blink */
+    {   /* Screen direction toward the source; the device's lights are fixed on
+         * its case, so the wave ignores the ship's heading. */
+        float hx = fx - p->x, hy = fy - p->y, hl = sqrtf(hx * hx + hy * hy);
+        p->led_dx = hl > 2.f ? hx / hl : 0.f;
+        p->led_dy = hl > 2.f ? hy / hl : 0.f;
+    }
+    p->led_seed = hash32((uint32_t)(s->elapsed * 60.f + 0.5f) * 2654435761u ^ (uint32_t)(amount * 64.f));
     float a = atan2f(fy - p->y, fx - p->x);
     int slot = 0;
     for (int i = 0; i < 4; i++) if (p->shield_marks[i][1] < p->shield_marks[slot][1]) slot = i;
@@ -1577,6 +1603,7 @@ void sim_step(apo_state *s, const gsg_input *in, const gsg_host *host)
     (void)host;
     float dt = APO_DT;
     apo_player *p = &s->p;
+    p->led_flash = fmaxf(0, p->led_flash - dt);
     verbs v;
     if (s->attract) autopilot(s, &v);
     else if (s->m_state) memset(&v, 0, sizeof v);
@@ -1691,6 +1718,8 @@ void sim_step(apo_state *s, const gsg_input *in, const gsg_host *host)
                   s->mblasts[0].alive + s->mblasts[1].alive + s->mblasts[2].alive, ne, hp, p->kills, s->plz_t, s->plz_n, ret, mis,
                   s->nuke_t, s->nuke_t >= 0 ? nuke_radius(s) : 0.f, s->nuke_kills, p->nuke_guard);
     }
+    /* Test builds only: ship position each frame 50-90, for strafe checks. */
+    if (in->frame >= 50 && in->frame <= 1800 && in->frame % 2 == 0) { int ns = 0; for (int i = 0; i < MAX_PBULLETS; i++) ns += s->pshots[i].alive; host->log("POS f=%d x=%.1f y=%.1f shots=%d ang=%.2f hull=%.1f led=%.2f dir=%.2f,%.2f", (int)in->frame, p->x, p->y, ns, p->angle, p->hull, p->led_flash, p->led_dx, p->led_dy); }
     /* Test builds only: one sidewinder volley at frame 61, counted. */
     if (in->frame == 61) {
         int before = 0, after = 0;

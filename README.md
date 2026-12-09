@@ -20,6 +20,12 @@ Pass `-DGSGSIM=path/to/gsgsim` as well and `ctest --test-dir build` runs a headl
 
 For a device, from AGSGE's folder: `tools/build-device.sh out path/to/Apolune1K-GSG/src/apolune1k_gsg.c`. `apolune1k_gsg.c` includes every other source file, so cart builds as one translation unit.
 
+## Player packages
+
+Device launcher runs the game in firmware key mode 12, declared by the `gsg:key-mode 12` line in `src/apolune1k_gsg.c`. Mode 12 sends spinner and keypad together, verified on a Go in AGSGE's key-mode sweep; mode 25 sends the spinner only. AGSGE's gsgsim simulates each mode (`--key-mode 12|18|21|25`, or the right-click Input Mode submenu). `GSG_KEY_MODE=25` (or `keep`) in front of the launcher overrides it for one run, and without a spinner the D-pad still turns the ship.
+
+`packaging/make-packages.sh` builds two ZIPs from a clean, built commit: a Windows one that runs the cart in gsgsim, and a GameStation Go one cross-built through WSL with `tools/build-device.sh`. Device ZIP carries `Install.bat` / `install-windows.ps1` and `install-linux.sh`, which copy the game to a firmware SD card or over SSH, plus `DEVICE-README.md` and a tester checklist. Sources for those player files live in `packaging/`.
+
 ## Credits screen
 
 Boot opens on a credits screen built from Apolune 1K's music-synthesis screen (`Main.gd` `_draw` 707-753, `_draw_loading_astronaut` 778). APOLUNE 1K GSG heads it in the title screen's lettering. Below, an astronaut floats on burnt-orange space over three drifting star fields, holding a red balloon on a string, with both bobbing out of step. Where the original showed SYNTHESIZING MUSIC and a row of progress dots, two centred lines read THIS FREE GAME WAS MADE BY LOST ASTRONAUT STUDIOS and, below it, LIKE IT? TIP ME ON THE WEB KO-FI.COM/LAGAMES. The title music plays behind it.
@@ -60,9 +66,9 @@ The screen stays up until Start, Select, Home or Coin, then opens the title. Tha
 | End run | Select while paused | Right Shift |
 | Settings and controls guide | Home | H |
 
-Face buttons follow their GameStation Go legends: A fires primary, B fires secondary and X or Y raises a shield. Shoulders mirror them, with R1 and L1 firing and R2 and L2 stepping guns. On device, a trackball's left click reports as A and so fires primary.
+Face buttons follow their GameStation Go legends: A fires primary, B fires secondary and X or Y raises a shield. Shoulders mirror them, with R1 and L1 firing and R2 and L2 stepping guns. On device, a trackball's left click reports as A and so fires primary, unless Settings turns TRACKBALL off.
 
-Paddle sets heading outright: centre points up and either end points down. Your ship snaps to it whenever the knob moves past a small deadband, and the D-pad turns it from there until the knob moves again. Settings can turn paddle aim off. Trackball slides your ship in whichever direction it rolls without changing heading, so you can dodge and keep aim.
+GameStation Go's spinner turns your heading one for one: a full turn of the knob turns your ship exactly once, in either direction and without end. In key mode 12 a knob turn is 81 steps, so each step is 360/81 = 4.44°; the game sums steps as whole numbers, so heading never drifts from the knob. Mode 25's steps per knob turn are unmeasured, so it uses the same scale. The D-pad turns your ship from there until the knob moves again. A USB paddle with stops instead sets heading outright: centre points up and either end points down, past a small deadband. Settings can turn paddle aim off. Trackball slides your ship in whichever direction it rolls without changing heading, so you can dodge and keep aim. Each count of roll moves it 1/16 px per STRAFE SPEED step (3 by default), at most 1.5 px a frame; positions keep fractions, so slow rolls still creep. Ten rolls of 10 counts at default speed slide it 15 px, a quarter of the original 60.
 
 ### Shield
 
@@ -84,11 +90,19 @@ A strip along the bottom of the screen shows each key with its gun's code and co
 
 ### Settings
 
-Home opens Settings from title, play or pause, and play stays paused until Home closes it again. Settings holds music and effects volume, paddle aim, trackball strafe speed and screen shake, and it is saved as `apolune1k_gsg_settings.txt` in the cart's data folder. Its controls guide draws a GameStation Go schematic and lights the controls each page explains. On device, gsgrun keeps a one-second hold on Home for exit, but a tap reaches the cart.
+Home opens Settings from title, play or pause, and play stays paused until Home closes it again. Settings holds music and effects volume, paddle aim, TRACKBALL on or off, strafe speed and screen shake, and it is saved as `apolune1k_gsg_settings.txt` in the cart's data folder. Its controls guide draws a GameStation Go schematic and lights the controls each page explains. On device, gsgrun keeps a one-second hold on Home for exit, but a tap reaches the cart.
+
+TRACKBALL OFF ignores trackball entirely: no strafe, no menu steps from rolling, and its left click no longer fires. Hosts report that click as A and flag it as a trackball click, so A is dropped only while the flag is down; a real A held during a ball click is dropped too for that moment. STRAFE SPEED greys out while TRACKBALL is off, and trackball's SmartGlow light goes dark.
+
+![Settings with TRACKBALL off and STRAFE SPEED greyed](docs/settings-trackball.png)
 
 On title screen, typing an echelon on keypad starts a practice run there. Practice runs are not ranked. Select opens leaderboard, and Start or Coin begins a run.
 
 SmartGlow lights only controls a run uses. D-pad, face buttons, shoulders and keypad light up in play, Start and Select brighten while you carry a special, while paddle and trackball stay dark when Settings turns them off. Keypad pulses during reprogramming, Coin pulses while paused, face buttons pulse when hull drops under 30%, and every light flares on each echelon.
+
+When you take a hit, a wave of light crosses the device from the side the hit came from. Direction is measured on screen, from your ship to whatever hit it, because the lights are fixed on the case whatever your heading. A hit from the left lights paddle, D-pad and trackball first; the wave reaches the face buttons and keypad a quarter second later. A source on top of your ship bursts from the centre outward. Each light stays dark until the wave arrives, then blinks slowly, lit first: on and off 10 to 12 ticks each (2.5 to 3 blinks a second), with its rate and arrival nudged per light by a hash of the hit so the lights never move in lockstep; the game's random numbers are untouched. Whole effect lasts one second, so the last light the wave reaches still blinks almost twice. It counts any damage, including what your shield soaks, from any source. A new hit restarts it from the new direction. Settings has HIT FLASH ON/OFF (default ON) for players sensitive to flashing. Blinking includes trackball's ring; on the device, AGSGE's gsgrun dims that ring to its lowest level rather than switching it off, because cutting its power would also cut the trackball. Below, gsgsim's lit device 1 to 45 ticks (1/60 s) after a hit from the left and one from the right.
+
+![Hit flash wave in gsgsim: a hit from the left and a hit from the right, 1 to 45 ticks after](docs/hit-flash.png)
 
 ## What changed from Apolune 1K
 

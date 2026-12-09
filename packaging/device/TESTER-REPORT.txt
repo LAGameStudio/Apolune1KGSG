@@ -1,0 +1,65 @@
+APOLUNE 1K GSG - GAMESTATION GO TEST REPORT
+Fill in each line (yes / no / notes) and send back with probe.txt.
+
+Tester:
+Date:
+Firmware (custom firmware version):
+Started from (SSH or launcher):
+
+LAUNCH
+  Game starts:
+  Error text, if any:
+  Credits screen shows and animates:
+  Start/Select/Home/Coin leave credits:
+
+PERFORMANCE
+  Early fights (echelon 1-5), smooth or stutter:
+  Late fights (practice run from echelon 20), smooth or stutter:
+  Worst slowdown seen, and when:
+
+CONTROLS (works / wrong action / nothing)
+  Paddle (spinner) aims ship:
+  One full knob turn turns ship exactly once (mark a start point):
+  D-pad left/right turn:
+  D-pad up thrust / down brake:
+  Trackball strafes:
+  Settings TRACKBALL OFF stops strafe and trackball click:
+  On a hit, a wave of blinking lights crosses from the hit's side for 1 s; trackball still works after:
+  A (primary):
+  B (secondary):
+  X (shield):
+  Y (shield):
+  L1 (secondary):
+  R1 (primary):
+  L2 (cycle secondary):
+  R2 (cycle primary):
+  Keypad 0-9:
+  Keypad *:
+  Keypad #:
+  Key mode 12 (default): spinner aim works?:
+  Key mode 12 (default): keypad gun slots work?:
+  With GSG_KEY_MODE=25: spinner works? keypad works?:
+  Input Lab Key Modes result (or attach inputlab-report.txt):
+  Start (special / start run):
+  Select (pick special):
+  Home tap (Settings):
+  Home hold 1 s (exit):
+  Coin (pause):
+  Coin key code from probe, if Coin did nothing:
+
+SMARTGLOW LIGHTS
+  Lights come on during play:
+  Lights match controls in use:
+  LED name -> control that glowed (from probe):
+
+SOUND
+  Music plays:
+  Effects play:
+  Volume keys work:
+  Crackle or dropouts:
+
+EXIT
+  Exits cleanly to launcher or shell:
+  Spinner still works in other games afterwards:
+
+OTHER NOTES:
